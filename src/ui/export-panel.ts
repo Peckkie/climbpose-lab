@@ -11,7 +11,9 @@ import { lockUI } from '../app/actions';
 import { $, checked, num, setStatus, video } from './dom';
 import { envMode } from './environment-panel';
 import { routeInfo } from './route-panel';
-import { t } from './i18n';
+import { getLang, t } from './i18n';
+import { caption, exportSeconds, PRESETS, type PresetId } from '../export/caption';
+import { store } from '../history/storage';
 
 const save = (blob: Blob, name: string) => download(blob, name, $<HTMLElement>('#dlArea'));
 
@@ -58,7 +60,45 @@ export async function exportCruxSequence(k: number): Promise<void> {
   S.busy = false; lockUI(false);
 }
 
+const presetSel = () => $<HTMLSelectElement>('#preset');
+const presetId = (): PresetId | '' => presetSel().value as PresetId | '';
+
+/** Video length + caption for the current analysis, route and preset. */
+export function refreshExport(): void {
+  const D = S.D, box = $<HTMLElement>('#capBox'), len = $<HTMLElement>('#expLen');
+  if (!D) { box.style.display = 'none'; len.textContent = ''; return; }
+  const p = presetId(), secs = exportSeconds(D, !!S.show.crux), max = p ? PRESETS[p].maxS : null;
+  len.textContent = t('exp.len', { t: `${Math.floor(Math.round(secs) / 60)}:${String(Math.round(secs) % 60).padStart(2, '0')}` }) + (max && secs > max ? ' · ' + t('exp.tooLong') : '');
+  len.classList.toggle('warn', !!max && secs > max);
+  $<HTMLTextAreaElement>('#caption').value = caption({ D, route: routeInfo(), env: envMode(), preset: p || 'orig', lang: getLang() });
+  box.style.display = '';
+}
+
+function applyPreset(): void {
+  const p = presetId(); store.set('climbpose.preset', p);
+  if (p) {
+    const pr = PRESETS[p], fr = $<HTMLSelectElement>('#frame'), zm = $<HTMLSelectElement>('#zoom');
+    if (fr.value !== pr.frame) { fr.value = pr.frame; fr.dispatchEvent(new Event('change')); }
+    if (zm.value !== String(pr.zoom)) { zm.value = String(pr.zoom); zm.dispatchEvent(new Event('change')); }
+  }
+  refreshExport();
+}
+
+async function copyCaption(): Promise<void> {
+  const ta = $<HTMLTextAreaElement>('#caption');
+  try { await navigator.clipboard.writeText(ta.value); } catch { ta.select(); document.execCommand('copy'); }
+  setStatus(t('exp.copied'), 'ok');
+}
+
 export function initExportPanel(): void {
+  presetSel().value = store.get('climbpose.preset', '');
+  presetSel().onchange = applyPreset;
+  if (presetId()) applyPreset();
+  $<HTMLButtonElement>('#capCopy').onclick = () => { void copyCaption(); };
+  for (const id of ['#gym', '#grade', '#tag', '#rname', '#env']) $(id).addEventListener('change', refreshExport);
+  document.querySelector('[data-show="crux"]')?.addEventListener('change', refreshExport);
+  // changing the frame or zoom by hand means the preset no longer applies
+  for (const id of ['#frame', '#zoom']) $(id).addEventListener('change', (e) => { if (e.isTrusted && presetId()) { presetSel().value = ''; store.set('climbpose.preset', ''); refreshExport(); } });
   $<HTMLButtonElement>('#rec').onclick = exportVideo;
   $<HTMLButtonElement>('#csv').onclick = () => {
     if (!S.D) return;

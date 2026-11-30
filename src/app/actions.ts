@@ -33,7 +33,7 @@ export function process(): void {
 
 export function lockUI(on: boolean): void {
   for (const id of ['#analyze', ...RESULT_BUTTONS, '#play', '#seek']) $(id).disabled = on || (RESULT_BUTTONS.includes(id) && !S.D);
-  document.querySelectorAll<HTMLInputElement>('#styles .chip,#frame,#zoom,#file,#loadUrl,[data-show]').forEach((el) => (el.disabled = on));
+  document.querySelectorAll<HTMLInputElement>('#styles .chip,#frame,#zoom,#preset,#file,#loadUrl,[data-show]').forEach((el) => (el.disabled = on));
 }
 
 export function loadSrc(src: string, name: string, cors: boolean): void {

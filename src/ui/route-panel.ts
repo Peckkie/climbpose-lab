@@ -19,11 +19,14 @@ export function fillGyms(want?: number): void {
   fillGrades(); updateGymPin();
 }
 
+/** Rebuild the grade and tag lists; keeps the picked grade/tag when they still exist (e.g. after a language switch). */
 function fillGrades(): void {
-  const gym = currentGym(), grade = $<HTMLSelectElement>('#grade');
+  const gym = currentGym(), grade = $<HTMLSelectElement>('#grade'), tag = $<HTMLSelectElement>('#tag'), was = { g: grade.value, t: tag.value };
   if (gym.sys === 'Color') { const cs = parseColors(gym.colors); grade.innerHTML = cs.map((c) => `<option value="${c.grade}" data-color="${c.color}">${c.color} · ${c.grade}</option>`).join('') || '<option value="">–</option>'; }
   else grade.innerHTML = '<option value="">–</option>' + GRADES[gym.sys].map((x) => `<option>${x}</option>`).join('');
-  $<HTMLSelectElement>('#tag').innerHTML = '<option value="">–</option>' + TAGS.map(([n]) => `<option>${n}</option>`).join('');
+  tag.innerHTML = '<option value="">–</option>' + TAGS.map(([n]) => `<option>${n}</option>`).join('');
+  if ([...grade.options].some((o) => o.value === was.g)) grade.value = was.g;
+  if ([...tag.options].some((o) => o.value === was.t)) tag.value = was.t;
   syncTagFromGrade();
 }
 
