@@ -155,3 +155,19 @@ describe('progress series', () => {
     expect(grade[2]).toMatchObject({ sent: true, flash: true });
   });
 });
+
+describe('cue/tip ratings', () => {
+  it('one vote per key, same vote twice clears it, stats per id', async () => {
+    const { applyVote, ratingKey, ratingStats } = await import('../../src/history/feedback');
+    const R = (att: number, kind: 'cue' | 'tip', id: string, vote: 1 | -1) => ({ key: ratingKey('a.mov|12.0', att, kind, id), clip: 'a.mov|12.0', att, kind, id, p: {}, vote, date: '', app: 't' });
+    let l = applyVote([], R(1, 'cue', 'knee', 1));
+    l = applyVote(l, R(1, 'cue', 'knee', -1));          // changed mind
+    expect(l).toHaveLength(1); expect(l[0].vote).toBe(-1);
+    l = applyVote(l, R(1, 'tip', 'hips', 1)); l = applyVote(l, R(2, 'tip', 'hips', 1)); l = applyVote(l, R(2, 'cue', 'elbow', 1));
+    const s = ratingStats(l);
+    expect([s.up, s.down, s.agree]).toEqual([3, 1, 75]);
+    expect(s.byId[0]).toMatchObject({ kind: 'tip', id: 'hips', up: 2, down: 0 });
+    expect(applyVote(l, R(2, 'cue', 'elbow', 1))).toHaveLength(3); // same vote again = cleared
+    expect(ratingStats([]).agree).toBeNull();
+  });
+});
