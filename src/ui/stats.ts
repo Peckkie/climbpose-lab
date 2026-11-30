@@ -12,10 +12,11 @@ import { renderHistory, saveCurrentSession } from './history-panel';
 import { t, getLang, type Key } from './i18n';
 import { sayCue, sayTip } from '../coaching';
 import { openGuide, TIP_FOR } from './guide';
-import { exportCruxSequence } from './export-panel';
+import { exportCruxSequence, refreshExport } from './export-panel';
 
 export function renderStats(): void {
   const el = $<HTMLElement>('#stats'), D = S.D;
+  refreshExport();
   if (!D) { el.innerHTML = `<div class="note">${t('report.empty')}</div>`; return; }
   const M = D.M, sc = D.sc, E = envText(envMode()), f = (v: number, d = 1) => isFinite(v) ? v.toFixed(d) : '–';
   const card = (k: string, v: string, score: number | null, desc: string) =>
