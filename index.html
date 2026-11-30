@@ -69,7 +69,7 @@ section h3 span{color:var(--accent)}
 .m .v{font-family:var(--mono);font-size:15px;margin-top:2px}
 .m .meter{height:4px;background:#22262B;border-radius:9px;margin-top:6px;overflow:hidden}
 .m .meter i{display:block;height:100%;background:var(--accent)}
-.m p{margin:5px 0 0;font-size:11.5px;color:var(--mute);line-height:1.45}
+.m p,.m .cues{margin:5px 0 0;font-size:11.5px;color:var(--mute);line-height:1.45}
 .note{font-size:11.5px;color:var(--mute);line-height:1.5;margin-top:10px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 a.dl{display:block;margin-top:10px;color:var(--accent);font-size:12.5px}
@@ -83,7 +83,10 @@ dialog#guide{max-width:560px;width:calc(100% - 32px);max-height:calc(100vh - 48p
 dialog#guide::backdrop,dialog#about::backdrop,dialog#progress::backdrop{background:#000a}
 dialog#about{max-width:560px;width:calc(100% - 32px);max-height:calc(100vh - 48px);overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
 .about-body{font-size:13px;line-height:1.6;color:var(--mute)}.about-body h4{color:var(--text);font-size:14px;margin:14px 0 4px}.about-body b{color:var(--text)}.about-body a{color:var(--accent)}.about-body li{margin:4px 0}
-.about-btn{margin-left:6px}.prog-btn{margin-left:6px}
+.about-btn{margin-left:6px}
+.cue{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin:2px 0}
+.rate{display:inline-flex;gap:2px;flex:none}.rate button{border:1px solid transparent;background:none;border-radius:6px;padding:1px 4px;font-size:12px;line-height:1.3;cursor:pointer;opacity:.4;filter:grayscale(1)}
+.rate button:hover,.rate button:focus-visible{opacity:.8}.rate button[aria-pressed=true]{opacity:1;filter:none;border-color:var(--line);background:var(--panel2)}.prog-btn{margin-left:6px}
 dialog#progress{max-width:600px;width:calc(100% - 32px);max-height:calc(100vh - 48px);overflow:auto;overflow-x:hidden;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
 #progGroup{width:100%;margin:12px 0 4px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
 #progBody{position:relative}

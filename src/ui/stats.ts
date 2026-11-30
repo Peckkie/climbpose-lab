@@ -2,7 +2,10 @@
 import { clamp01, fmt } from '../util';
 import { S } from '../app/store';
 import { gotoCrux, process } from '../app/actions';
-import { $ } from './dom';
+import { $, setStatus, video } from './dom';
+import { listRatings, ratingKey, ratingStats, ratingsFile, vote, type RatingKind } from '../history/feedback';
+import { download } from '../export/files';
+import { APP_VERSION } from '../app/version';
 import { envMode } from './environment-panel';
 import { envText } from '../environment';
 import { renderHistory, saveCurrentSession } from './history-panel';
@@ -20,6 +23,13 @@ export function renderStats(): void {
   const attempts = D.attempts.length ? D.attempts.map((a) => `#${a.n} · ${fmt(D.t0 + a.i0 / D.fps)} · ${a.dur.toFixed(1)} s · <b style="color:${a.sent ? '#FFD23F' : 'var(--bad)'}">${a.sent ? E.sent : t('att.notSent')}</b>${a.lastHold ? ` · ${a.sent ? t('att.top') : t('att.last')} ${t('att.hold')} #${a.lastHold.n}${isFinite(a.lastHoldM as number) ? ' (' + (a.lastHoldM as number).toFixed(1) + ' m)' : ''}` : ''} · ${a.end}
     <select data-att="${a.n}" style="margin-left:6px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;font-size:11px"><option value="auto"${a.override === 'auto' ? ' selected' : ''}>${t('att.auto')}${a.sentAuto ? t('att.autoSent') : t('att.autoNot')}</option><option value="sent"${a.override === 'sent' ? ' selected' : ''}>${t('att.sent')}</option><option value="fail"${a.override === 'fail' ? ' selected' : ''}>${t('att.fail')}</option></select>`).join('<br>')
     : t('m.attempts.none');
+  const clip = `${S.srcFile || S.srcName}|${isFinite(video.duration) ? video.duration.toFixed(1) : '0'}`;
+  const votes = new Map(listRatings().map((r) => [r.key, r.vote]));
+  const rate = (att: number, kind: RatingKind, id: string) => {
+    const v = votes.get(ratingKey(clip, att, kind, id)), b = (n: 1 | -1, ico: string, tip: Key) =>
+      `<button data-rate="${att}|${kind}|${id}" data-v="${n}" aria-pressed="${v === n}" title="${t(tip)}" aria-label="${t(tip)}">${ico}</button>`;
+    return `<span class="rate">${b(1, '👍', 'rate.up')}${b(-1, '👎', 'rate.down')}</span>`;
+  };
   const wall = M.wallDeg > 0 ? t('m.load.overhang', { d: M.wallDeg }) : M.wallDeg < 0 ? t('m.load.slab') : t('m.load.vertical');
   const issues = D.quality, warns = issues.filter((q) => q.level === 'warn');
   const quality = `<div class="m" style="border-color:${warns.length ? '#FFB020' : 'var(--line)'}"><div class="k"><span>${t('q.title')}</span><span>${warns.length ? '⚠ ' + warns.length : '✓'}</span></div>
@@ -39,13 +49,32 @@ export function renderStats(): void {
   </div>
   <h3 style="margin-top:18px"><span>✕</span> ${t('crux.title')}</h3>
   ${D.cruxes.length ? D.cruxes.map((c, k) => `<div class="m"><div class="k"><span>${t('crux.att', { n: c.att, t: fmt(D.t0 + c.i / D.fps) })}</span><span style="display:flex;gap:6px"><button class="btn small" data-seq="${k}">${t('crux.seq')}</button><button class="btn small" data-crux="${k}">${t('crux.go')}</button></span></div>
-    <p>${c.cues.map((q) => `<span style="color:${q.bad ? 'var(--bad)' : '#3DDC97'}">●</span> ${sayCue(q.id, q.p, getLang())}`).join('<br>')}</p>${c.tipKeys.length ? `<p style="color:var(--text)">${c.tipKeys.map((k) => `<b style="color:var(--accent)">${t('crux.try')}</b> ${sayTip(k.id, k.p, getLang())}`).join('<br>')}</p>` : ''}</div>`).join('') : `<div class="note">${t('crux.none')}</div>`}
+    <div class="cues">${c.cues.map((q) => `<div class="cue"><span><span style="color:${q.bad ? 'var(--bad)' : '#3DDC97'}">●</span> ${sayCue(q.id, q.p, getLang())}</span>${rate(c.att, 'cue', q.id)}</div>`).join('')}</div>${c.tipKeys.length ? `<div class="cues" style="color:var(--text)">${c.tipKeys.map((k) => `<div class="cue"><span><b style="color:var(--accent)">${t('crux.try')}</b> ${sayTip(k.id, k.p, getLang())}</span>${rate(c.att, 'tip', k.id)}</div>`).join('')}</div>` : ''}</div>`).join('') + `<div class="note" id="rateSum"></div>` : `<div class="note">${t('crux.none')}</div>`}
   <div class="note">${t('crux.note')}</div>`;
   el.insertAdjacentHTML('beforeend', `<h3 style="margin-top:18px"><span>⟲</span> ${t('hist.title')}</h3><button class="btn small" id="saveSess">${t('hist.save')}</button><div id="hist"></div>`);
   $<HTMLButtonElement>('#saveSess').onclick = saveCurrentSession; renderHistory();
   el.querySelectorAll<HTMLAnchorElement>('[data-guide]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); openGuide(a.dataset.guide); }));
   el.querySelectorAll<HTMLButtonElement>('[data-seq]').forEach((b) => (b.onclick = () => exportCruxSequence(+b.dataset.seq!)));
   el.querySelectorAll<HTMLButtonElement>('[data-crux]').forEach((b) => (b.onclick = () => gotoCrux(+b.dataset.crux!)));
+  const sum = el.querySelector<HTMLElement>('#rateSum');
+  const showSum = () => {
+    if (!sum) return;
+    const all = listRatings(), st = ratingStats(all);
+    sum.innerHTML = st.agree == null ? t('rate.none') : `${t('rate.summary', { up: st.up, down: st.down, a: st.agree })} · <a href="#" id="rateDl" style="color:var(--accent)">${t('rate.dl')}</a>`;
+    const dl = sum.querySelector<HTMLAnchorElement>('#rateDl');
+    if (dl) dl.onclick = (e) => { e.preventDefault(); download(new Blob([ratingsFile(all)], { type: 'application/json' }), 'climbpose-ratings.json', $<HTMLElement>('#dlArea')); setStatus(t('rate.saved', { n: all.length }), 'ok'); };
+  };
+  showSum();
+  el.querySelectorAll<HTMLButtonElement>('[data-rate]').forEach((b) => (b.onclick = () => {
+    const [att, kind, id] = b.dataset.rate!.split('|'), c = D.cruxes.find((x) => x.att === +att);
+    const src = kind === 'cue' ? c?.cues.find((q) => q.id === id) : c?.tipKeys.find((k) => k.id === id);
+    if (!src) return;
+    const next = vote({ key: ratingKey(clip, +att, kind as RatingKind, id), clip, att: +att, kind: kind as RatingKind, id, p: src.p, bad: 'bad' in src ? src.bad : undefined,
+      vote: +b.dataset.v! as 1 | -1, date: new Date().toISOString(), app: APP_VERSION });
+    const v = next.find((r) => r.key === ratingKey(clip, +att, kind as RatingKind, id))?.vote;
+    b.parentElement!.querySelectorAll<HTMLButtonElement>('button').forEach((x) => x.setAttribute('aria-pressed', String(+x.dataset.v! === v)));
+    showSum();
+  }));
   el.querySelectorAll<HTMLSelectElement>('[data-att]').forEach((sel) => (sel.onchange = () => {
     const n = sel.dataset.att!;
     if (sel.value === 'auto') delete S.attemptResult[n]; else S.attemptResult[n] = sel.value as 'sent' | 'fail';
