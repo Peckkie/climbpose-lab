@@ -76,8 +76,9 @@ Things to keep in mind:
 ## Privacy
 
 Nothing is uploaded. The video is read by the browser, the pose model runs on your device, and
-saved sessions live in the browser's storage. The page loads the MediaPipe model from jsDelivr
-and fonts from Google Fonts, and that is all it fetches. More in **About & privacy** in the app.
+saved sessions live in the browser's storage. The page fetches MediaPipe and the video-export
+library from jsDelivr, the pose model from storage.googleapis.com and fonts from Google Fonts.
+None of those requests carry your video. More in **About & privacy** in the app.
 
 ## Running it yourself
 
@@ -99,7 +100,8 @@ npm run lint:layers    # core must not touch the DOM or import upper layers
 
 It is Vite + TypeScript. MediaPipe Pose Landmarker runs in a Web Worker, camera tracking in a
 second one. How the modules fit together is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), what
-is done and what is next is in [docs/ROADMAP.md](docs/ROADMAP.md), and
+is done and what is next is in [docs/ROADMAP.md](docs/ROADMAP.md), what changed in each release is in
+[CHANGELOG.md](CHANGELOG.md), and
 [CONTRIBUTING.md](CONTRIBUTING.md) covers branches, test data and labelling.
 
 **Changing the analysis on purpose?** Run `npm run golden:update`, read the diff of the

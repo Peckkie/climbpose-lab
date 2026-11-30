@@ -17,4 +17,4 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the module layout and [docs
 
 ## Versions
 
-v0.3 = end of Phase 1 · v0.4 = Phases 2–3 · v0.5 = Phase 4 · v0.6 = Phases 5–6 · v1.0 = Phase 7
+v0.3 = Phase 1 · v0.5 = Phases 2–4 · v1.0 = Phases 5–7 (v0.4 and v0.6 were never tagged). Add each release to [CHANGELOG.md](CHANGELOG.md)

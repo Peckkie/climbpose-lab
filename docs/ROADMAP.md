@@ -134,7 +134,7 @@
 1. [x] Deploy บน GitHub Pages (`.github/workflows/pages.yml`: deploy จาก main หลัง typecheck/test/build ผ่าน) — https://peckkie.github.io/climbpose-lab/ · ยังไม่มีโดเมนของตัวเอง
 2. [x] กล่อง "เกี่ยวกับ & ความเป็นส่วนตัว" ในแอป (ไทย/อังกฤษ): วิดีโอไม่ถูกอัปโหลด, บอกบริการภายนอกที่หน้าเว็บโหลด (MediaPipe/jsDelivr/Google Fonts), ข้อมูลเก็บใน local storage
 3. [x] Preset export ("ทำไปลง" ในการ์ด EXPORT): Instagram Reels / TikTok / YouTube Shorts ตั้งเฟรม 9:16 + follow cam 1.4×, "เฟรมเดิม" ตั้งเฟรมเดิมไม่ซูม; บอกความยาววิดีโอที่จะได้ และเตือนเมื่อเกิน 3 นาทีสำหรับ Reels/Shorts; แคปชันพร้อมแปะ (เส้นทาง ผล Flow % น้ำหนักที่มือ ระยะ crux คำแนะนำรอบหน้า ลิงก์แอป แฮชแท็กตามแพลตฟอร์ม) ไทย/อังกฤษ ปุ่มคัดลอก (`src/export/caption.ts`)
-4. [ ] Changelog, tag `v1.0`
+4. [x] [CHANGELOG.md](../CHANGELOG.md), tag `v1.0`
 
 ---
 
@@ -167,4 +167,4 @@
 - PR ที่แตะ `src/core/**` ต้องแนบผล eval ก่อน/หลัง
 - PR ที่แตะ `src/render/**` ต้องแนบภาพเฟรมสำคัญ
 - ห้าม commit วิดีโอ (`.gitignore` + เช็กใน CI ว่าไม่มีไฟล์ > 5 MB)
-- เลขเวอร์ชัน: v0.3 = จบ Phase 1, v0.4 = Phase 2–3, v0.5 = Phase 4, v0.6 = Phase 5–6, v1.0 = Phase 7
+- เลขเวอร์ชัน: v0.3 = จบ Phase 1, v0.5 = Phase 2–4, v1.0 = Phase 5–7 (ไม่ได้ tag v0.4 กับ v0.6); บันทึกแต่ละรุ่นใน CHANGELOG.md
