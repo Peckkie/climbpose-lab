@@ -3,6 +3,7 @@ import type { Analysis, Crux, Send } from '../types';
 import type { EnvText } from '../environment';
 import type { Style, StyleName } from './style';
 import type { LabelMarks } from './labels';
+import type { Box } from '../core/privacy';
 
 export type ShowKey = 'skel' | 'com' | 'limbs' | 'holds' | 'angles' | 'hud' | 'crux' | 'load' | 'ghost';
 export type FrameMode = 'orig' | 'reel';
@@ -23,6 +24,7 @@ export interface ViewState {
   routeBg: number | null;          // frame index used as route-map background
   routePhoto: RoutePhoto | null;
   labelMarks: LabelMarks | null;   // ground-truth strip while labelling
+  blur?: ((i: number) => Box[]) | null; // other people's heads at frame i (video px), pixelated
 }
 
 export interface Renderer {

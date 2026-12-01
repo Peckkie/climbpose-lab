@@ -188,3 +188,42 @@ describe('side-by-side sync', () => {
     expect(pairAt(map, a, b, 3, 60).fa).toBe(1.5);                                // 60 fps output steps half frames
   });
 });
+
+describe('blur other people', () => {
+  it('finds head boxes, leaves the climber out, covers frames between samples', async () => {
+    const { headBox, othersAt, boxesAt, climberHead, peopleCount } = await import('../../src/core/privacy');
+    const person = (x: number, y: number) => { const a = new Float32Array(39); for (let k = 0; k < 13; k++) { a[3 * k] = x + (k === 7 ? -0.01 : k === 8 ? 0.01 : 0); a[3 * k + 1] = y + (k >= 11 ? 0.05 : 0); } a[33] = x - 0.03; a[36] = x + 0.03; return a; };
+    const h = headBox(person(0.5, 0.2), 1000, 2000);
+    expect(h.cx).toBeCloseTo(500, 0); expect(h.box[0]).toBeLessThan(500); expect(h.box[2]).toBeGreaterThan(500); expect(h.box[1]).toBeLessThan(h.cy);
+    const heads = [headBox(person(0.5, 0.2), 1000, 2000), headBox(person(0.1, 0.8), 1000, 2000)];
+    expect(othersAt(heads, [505, 400], 80)).toEqual([heads[1].box]);          // climber dropped
+    expect(othersAt(heads, [505, 900], 80)).toHaveLength(2);                   // nobody close enough: keep both
+    expect(othersAt(heads, null, 80)).toHaveLength(2);
+    const X = Array.from({ length: 33 }, (_, k) => new Float32Array([k <= 10 ? 500 : NaN, NaN]));
+    const Y = Array.from({ length: 33 }, (_, k) => new Float32Array([k <= 10 ? 400 : NaN, NaN]));
+    expect(climberHead({ X, Y, N: 2 }, 0)).toEqual([500, 400]); expect(climberHead({ X, Y, N: 2 }, 1)).toBeNull();
+    const t = { i0: 10, step: 5, boxes: [[[0, 0, 1, 1]], [], [[5, 5, 6, 6], [7, 7, 8, 8]]] as [number, number, number, number][][] };
+    expect(boxesAt(t, 12)).toEqual([[0, 0, 1, 1]]); expect(boxesAt(t, 17)).toHaveLength(2); expect(boxesAt(t, 99)).toHaveLength(2); expect(boxesAt(t, 0)).toHaveLength(1);
+    expect(peopleCount(t)).toBe(2);
+  });
+});
+
+describe('blur other people: duplicates', () => {
+  it('merges the same head seen in two tiles', async () => {
+    const { othersAt, mergeHeads } = await import('../../src/core/privacy');
+    const H = (cx: number, cy: number, s = 20) => ({ box: [cx - s, cy - s, cx + s, cy + s] as [number, number, number, number], cx, cy });
+    expect(mergeHeads([H(100, 100), H(105, 98), H(400, 400)])).toHaveLength(2);
+    expect(mergeHeads([H(100, 100), H(105, 98)])[0].box).toEqual([80, 78, 125, 120]);
+    expect(othersAt([H(505, 400), H(507, 402), H(100, 900)], [505, 400], 60)).toEqual([H(100, 900).box]); // duplicate climber head merged, then dropped
+  });
+});
+
+describe('blur other people: steady boxes', () => {
+  it('keeps people seen in a neighbouring sample, drops one-off hits', async () => {
+    const { steady } = await import('../../src/core/privacy');
+    const B = (x: number, y: number): [number, number, number, number] => [x, y, x + 20, y + 20];
+    const t = steady({ i0: 0, step: 7, boxes: [[B(100, 100)], [B(104, 101), B(500, 50)], [B(110, 102)], []] });
+    expect(t.boxes.map((b) => b.length)).toEqual([1, 1, 1, 0]);
+    expect(t.boxes[1][0]).toEqual(B(104, 101));
+  });
+});

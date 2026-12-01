@@ -12,6 +12,7 @@ import { $, setStatus, video } from './dom';
 import { envMode } from './environment-panel';
 import { routeInfo } from './route-panel';
 import { t } from './i18n';
+import { blurOn, blurFn, knownTrack, peopleTrack } from './privacy-panel';
 
 const dlg = () => $<HTMLDialogElement>('#compare');
 const cmpCv = () => $<HTMLCanvasElement>('#cmpCv');
@@ -84,6 +85,7 @@ async function build(): Promise<void> {
   const [va, vb] = await Promise.all([newVideo(video.currentSrc), newVideo(b.src)]);
   const L = makeSide({ D, att: a, video: va, style: S.style, env: envText(envMode()), name: `ATTEMPT ${a.n}` });
   const Rt = makeSide({ D: b.D, att: b.att, video: vb, style: S.style, env: envText(b.env ?? 'gym'), name: b.name });
+  if (blurOn()) { L.r.s.blur = blurFn(knownTrack(S.raw)); Rt.r.s.blur = blurFn(knownTrack(b.D === D ? S.raw : b.D)); }
   pair = makePair(L, Rt, $<HTMLSelectElement>('#cmpMode').value as SyncMode, routeLabel(routeInfo()).toUpperCase());
   const seek = $<HTMLInputElement>('#cmpSeek'); seek.max = String(pair.total - 1); seek.value = '0'; n = 0;
   note.textContent = !window.VideoEncoder ? t('cmp.noExport') : '';
@@ -113,6 +115,11 @@ async function exportPair(): Promise<void> {
   exporting = true; playing = false;
   const btn = $<HTMLButtonElement>('#cmpExport'); btn.disabled = true;
   try {
+    if (blurOn()) for (const sd of [pair.a, pair.b]) {
+      const key = sd.D === S.D && S.raw ? S.raw : sd.D;
+      $<HTMLElement>('#cmpNote').textContent = t('blur.scanning', { k: 0, n: '…' });
+      sd.r.s.blur = blurFn(await peopleTrack(key, sd.r.video, sd.D));
+    } else { pair.a.r.s.blur = null; pair.b.r.s.blur = null; }
     const blob = await renderPairVideo(cmpCv(), pair, (k, total, eta) => { $<HTMLElement>('#cmpNote').textContent = t('st.rendering', { n: k, total, eta: Math.ceil(eta) }); });
     const name = `${S.srcName}_A${pair.a.att.n}_vs_${pair.b.D === S.D ? 'A' + pair.b.att.n : 'saved'}_side-by-side.mp4`;
     download(blob, name, $<HTMLElement>('#cmpDl'));

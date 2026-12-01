@@ -52,7 +52,7 @@ export function drawRoute(r: Renderer, p: number, u: number, st: Style): void {
   ox = sw * sc >= W ? Math.min(0, Math.max(W - sw * sc, ox)) : (W - sw * sc) / 2;
   oy = sh * sc >= H ? Math.min(0, Math.max(H - sh * sc, oy)) : (H - sh * sc) / 2;
   const T = (x: number, y: number): [number, number] => { const q = M(x, y); return [ox + q[0] * sc, oy + q[1] * sc]; };
-  drawBackground(r, { s: sc, ox, oy }, srcEl, sw, sh);
+  drawBackground(r, { s: sc, ox, oy }, srcEl, sw, sh, ph?.kind === 'upload' ? undefined : ph?.kind === 'frame' ? ph.k : ib);
   ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, 0, W, H); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   // ghost skeletons (chronophotography), coloured start → finish
   const step = Math.max(1, Math.round(D.fps * 1.2));

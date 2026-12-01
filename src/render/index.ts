@@ -50,7 +50,7 @@ function drawScene(r: Renderer, tOverride?: number): void {
     if (!isFinite(x) || !isFinite(y)) return null;
     const q = T(x, y); return [q[0], q[1], lerp(D.V[k][i], D.V[k][i1], a)];
   };
-  drawBackground(r, v);
+  drawBackground(r, v, undefined, 0, 0, i);
   const fc: FrameCtx = { r, ctx, D, st, u, W, H, t, f, i, a, i1, v, T, Tw, P, summary: ph.summary };
   for (const L of LAYERS) if (L.on(fc)) L.draw(fc);
 }
