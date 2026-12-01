@@ -1,20 +1,11 @@
 // M02 + M03 in a Web Worker: pose model and camera tracking off the main thread, so the page stays
 // responsive while a clip is analysed. Messages: init → ready | error; frame → result; close.
 /// <reference lib="webworker" />
+import './worker-shim';
 import { MODEL_URL, MP_URL, WASM_URL, POSE_OPTIONS, type ModelKind, type Landmark } from './config';
 import { SimTracker, toFullRes, type Box } from '../camera/tracker';
 
 declare const self: DedicatedWorkerGlobalScope;
-
-// MediaPipe's wasm loader calls importScripts(), which module workers don't allow: load it with a
-// synchronous request instead and run it in the global scope.
-(self as unknown as { importScripts: (...u: string[]) => void }).importScripts = (...urls: string[]) => {
-  for (const u of urls) {
-    const x = new XMLHttpRequest(); x.open('GET', u, false); x.send();
-    if (x.status !== 200) throw new Error(`could not load ${u} (${x.status})`);
-    (0, eval)(x.responseText);
-  }
-};
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let mp: any = null, fileset: unknown = null, lmk: any = null;

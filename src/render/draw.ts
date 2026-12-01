@@ -2,6 +2,7 @@
 import { lerp } from '../util';
 import { STYLES } from './style';
 import type { FrameMode, Renderer, View } from './types';
+import type { Box } from '../core/privacy';
 
 export function layoutCanvas(cv: HTMLCanvasElement, video: HTMLVideoElement, frame: FrameMode): void {
   const vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
@@ -24,12 +25,31 @@ export function viewAt(r: Renderer, i: number, a: number): View {
   return { s, ox, oy };
 }
 
-/** Dimmed, desaturated video frame (or route photo) as the backdrop. */
-export function drawBackground(r: Renderer, v: View, src?: CanvasImageSource, sw = 0, sh = 0): void {
+let mosaic: HTMLCanvasElement | null = null;
+
+/** Pixelate boxes (video px) of the image just drawn with view v. k = image px per video px. */
+function pixelate(ctx: CanvasRenderingContext2D, img: CanvasImageSource, boxes: Box[], v: View, k: number): void {
+  if (!boxes.length) return;
+  mosaic ??= document.createElement('canvas');
+  const m = mosaic.getContext('2d')!;
+  for (const [x0, y0, x1, y1] of boxes) {
+    const w = (x1 - x0) * k, h = (y1 - y0) * k; if (!(w > 1 && h > 1)) continue;
+    const cells = 7, tw = cells, th = Math.max(2, Math.round(cells * h / w));
+    mosaic.width = tw; mosaic.height = th; m.drawImage(img, x0 * k, y0 * k, w, h, 0, 0, tw, th);
+    const cx = v.ox + x0 * k * v.s, cy = v.oy + y0 * k * v.s, cw = w * v.s, ch = h * v.s;
+    ctx.save(); ctx.beginPath(); ctx.ellipse(cx + cw / 2, cy + ch / 2, cw / 2, ch / 2, 0, 0, 7); ctx.clip();
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(mosaic, 0, 0, tw, th, cx, cy, cw, ch); ctx.restore();
+  }
+}
+
+/** Dimmed, desaturated video frame (or route photo) as the backdrop. With a frame index, other
+ *  people's heads at that frame are pixelated (when the view state has blur boxes). */
+export function drawBackground(r: Renderer, v: View, src?: CanvasImageSource, sw = 0, sh = 0, frame?: number): void {
   const { cv, ctx, video } = r, W = cv.width, H = cv.height, st = STYLES[r.s.style];
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  if (src && src !== video) ctx.drawImage(src, v.ox, v.oy, sw * v.s, sh * v.s);
-  else if (video.readyState >= 2) ctx.drawImage(video, v.ox, v.oy, video.videoWidth * v.s, video.videoHeight * v.s);
+  const boxes = frame != null && r.s.blur ? r.s.blur(frame) : [];
+  if (src && src !== video) { ctx.drawImage(src, v.ox, v.oy, sw * v.s, sh * v.s); if (video.videoWidth) pixelate(ctx, src, boxes, { ...v, s: v.s }, sw / video.videoWidth); }
+  else if (video.readyState >= 2) { ctx.drawImage(video, v.ox, v.oy, video.videoWidth * v.s, video.videoHeight * v.s); pixelate(ctx, video, boxes, v, 1); }
   ctx.save();
   ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = `hsla(0,0%,50%,${st.desat})`; ctx.fillRect(0, 0, W, H);
   ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = `rgba(0,0,0,${st.dim})`; ctx.fillRect(0, 0, W, H);

@@ -12,6 +12,7 @@ import { initSheet } from '../ui/sheet';
 import { initGuide } from '../ui/guide';
 import { initProgress } from '../ui/progress';
 import { initCompare } from '../ui/compare-panel';
+import { initPrivacyPanel } from '../ui/privacy-panel';
 import { renderStats } from '../ui/stats';
 import { envLabels } from '../ui/environment-panel';
 import { fillGyms, updatePhotoInfo } from '../ui/route-panel';
@@ -39,6 +40,7 @@ export function start(): void {
   initGuide();
   initProgress();
   initCompare();
+  initPrivacyPanel();
   setStatus(t('status.start'));
   initRoutePanel();
   initEnvironmentPanel();

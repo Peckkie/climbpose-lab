@@ -14,10 +14,11 @@ import { sayCue, sayTip } from '../coaching';
 import { openGuide, TIP_FOR } from './guide';
 import { exportCruxSequence, refreshExport } from './export-panel';
 import { openCompare } from './compare-panel';
+import { applyBlur } from './privacy-panel';
 
 export function renderStats(): void {
   const el = $<HTMLElement>('#stats'), D = S.D;
-  refreshExport();
+  refreshExport(); applyBlur();
   if (!D) { el.innerHTML = `<div class="note">${t('report.empty')}</div>`; return; }
   const M = D.M, sc = D.sc, E = envText(envMode()), f = (v: number, d = 1) => isFinite(v) ? v.toFixed(d) : '–';
   const card = (k: string, v: string, score: number | null, desc: string) =>

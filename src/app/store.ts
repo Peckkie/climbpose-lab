@@ -24,7 +24,7 @@ export const S: AppState = {
   srcName: 'clip', envDetected: null, envScores: null, dragging: false,
   style: 'neon', show: { skel: 1, com: 1, limbs: 1, holds: 1, angles: 1, hud: 1, crux: 1, load: 1, ghost: 0 }, frame: 'orig', zoom: 0,
   busy: false, exporting: false, livePose: null, onClipEnd: null,
-  endCard: 0, routeProg: null, endCardAlpha: null, cruxFreeze: null, sendFreeze: null, routeBg: null, routePhoto: null, labelMarks: null,
+  endCard: 0, routeProg: null, endCardAlpha: null, cruxFreeze: null, sendFreeze: null, routeBg: null, routePhoto: null, labelMarks: null, blur: null,
 };
 
 export const R: Renderer & { s: AppState } = {

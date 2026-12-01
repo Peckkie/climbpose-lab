@@ -12,6 +12,7 @@ import { $, checked, num, setStatus, video } from './dom';
 import { envMode } from './environment-panel';
 import { routeInfo } from './route-panel';
 import { getLang, t } from './i18n';
+import { ensureBlur } from './privacy-panel';
 import { caption, exportSeconds, PRESETS, type PresetId } from '../export/caption';
 import { store } from '../history/storage';
 
@@ -19,6 +20,7 @@ const save = (blob: Blob, name: string) => download(blob, name, $<HTMLElement>('
 
 async function exportVideo(): Promise<void> {
   if (!S.D || S.busy || S.exporting) return;
+  if (!(await ensureBlur())) return;
   S.busy = true; lockUI(true); video.pause();
   const bar = $<HTMLElement>('#bar');
   let blob: Blob | null = null, how = '';
@@ -46,6 +48,7 @@ async function exportVideo(): Promise<void> {
 export async function exportCruxSequence(k: number): Promise<void> {
   const D = S.D, c = D?.cruxes[k];
   if (!D || !c || S.busy || S.exporting) return;
+  if (!(await ensureBlur())) return;
   S.busy = true; lockUI(true); setStatus(t('st.seqMaking'), 'busy');
   try {
     const route = routeLabel(routeInfo()), bad = c.cues.filter((q) => q.bad).map((q) => q.t);
