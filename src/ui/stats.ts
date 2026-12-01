@@ -13,6 +13,7 @@ import { t, getLang, type Key } from './i18n';
 import { sayCue, sayTip } from '../coaching';
 import { openGuide, TIP_FOR } from './guide';
 import { exportCruxSequence, refreshExport } from './export-panel';
+import { openCompare } from './compare-panel';
 
 export function renderStats(): void {
   const el = $<HTMLElement>('#stats'), D = S.D;
@@ -48,6 +49,7 @@ export function renderStats(): void {
   ${card(t('m.move'), t('m.move.v', { m: Math.round((1 - M.immobility) * 100), r: Math.round(M.immobility * 100), n: M.moves }), null, t('m.move.d'))}
   ${card(t('m.straight'), f(M.straightness, 2), null, t('m.straight.d'))}
   </div>
+  ${D.attempts.length ? `<button class="btn small" id="cmpOpen" style="margin-top:10px;width:100%">${t('cmp.open')}</button>` : ''}
   <h3 style="margin-top:18px"><span>✕</span> ${t('crux.title')}</h3>
   ${D.cruxes.length ? D.cruxes.map((c, k) => `<div class="m"><div class="k"><span>${t('crux.att', { n: c.att, t: fmt(D.t0 + c.i / D.fps) })}</span><span style="display:flex;gap:6px"><button class="btn small" data-seq="${k}">${t('crux.seq')}</button><button class="btn small" data-crux="${k}">${t('crux.go')}</button></span></div>
     <div class="cues">${c.cues.map((q) => `<div class="cue"><span><span style="color:${q.bad ? 'var(--bad)' : '#3DDC97'}">●</span> ${sayCue(q.id, q.p, getLang())}</span>${rate(c.att, 'cue', q.id)}</div>`).join('')}</div>${c.tipKeys.length ? `<div class="cues" style="color:var(--text)">${c.tipKeys.map((k) => `<div class="cue"><span><b style="color:var(--accent)">${t('crux.try')}</b> ${sayTip(k.id, k.p, getLang())}</span>${rate(c.att, 'tip', k.id)}</div>`).join('')}</div>` : ''}</div>`).join('') + `<div class="note" id="rateSum"></div>` : `<div class="note">${t('crux.none')}</div>`}
@@ -55,6 +57,7 @@ export function renderStats(): void {
   el.insertAdjacentHTML('beforeend', `<h3 style="margin-top:18px"><span>⟲</span> ${t('hist.title')}</h3><button class="btn small" id="saveSess">${t('hist.save')}</button><div id="hist"></div>`);
   $<HTMLButtonElement>('#saveSess').onclick = saveCurrentSession; renderHistory();
   el.querySelectorAll<HTMLAnchorElement>('[data-guide]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); openGuide(a.dataset.guide); }));
+  el.querySelector<HTMLButtonElement>('#cmpOpen')?.addEventListener('click', () => { void openCompare(); });
   el.querySelectorAll<HTMLButtonElement>('[data-seq]').forEach((b) => (b.onclick = () => exportCruxSequence(+b.dataset.seq!)));
   el.querySelectorAll<HTMLButtonElement>('[data-crux]').forEach((b) => (b.onclick = () => gotoCrux(+b.dataset.crux!)));
   const sum = el.querySelector<HTMLElement>('#rateSum');

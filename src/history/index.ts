@@ -65,6 +65,12 @@ export async function findSavedForClip(file: string, duration: number): Promise<
   return list.find((s) => s.raw && s.clip && s.clip.file === file && Math.abs(s.clip.duration - duration) < 0.1) ?? null;
 }
 
+/** The analysis of a saved session, run with the current code (null when it has no pose track). */
+export function analyseSaved(s: SavedSession): Analysis | null {
+  if (!s.raw || !s.settings) return null;
+  return runPipeline({ raw: decodeRaw(s.raw), settings: s.settings, env: s.env ?? 'gym', edits: s.edits });
+}
+
 /** Re-run the current analysis on a saved session's pose track; keeps its id, date and route. */
 export function reanalyse(s: SavedSession, app: string): SavedSession {
   if (!s.raw || !s.settings) return s;

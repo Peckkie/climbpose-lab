@@ -44,9 +44,11 @@ export const segmentFrames = (s: Segment): number => s.kind === 'clip' ? s.k1 - 
 
 export interface ExportProgress { (frame: number, total: number, etaS: number): void; }
 
-export async function renderOffline(r: Renderer, onProgress?: ExportProgress): Promise<Blob> {
+/** Encode frames drawn on a canvas into an H.264 MP4 (WebCodecs). `frames` draws the next frame on
+ *  `cv` before each step it yields. */
+export async function encodeCanvas(cv: HTMLCanvasElement, total: number, frames: AsyncIterable<unknown>, onProgress?: ExportProgress): Promise<Blob> {
   const { Muxer, ArrayBufferTarget } = await import(/* @vite-ignore */ MUXER_URL);
-  const { cv, video, s } = r, D = s.D!, W = cv.width, H = cv.height, FPS = OUT_FPS;
+  const W = cv.width, H = cv.height, FPS = OUT_FPS;
   let cfg: VideoEncoderConfig | null = null;
   for (const codec of ['avc1.640033', 'avc1.4d0033', 'avc1.42003e']) {
     const c = { codec, width: W, height: H, bitrate: 14e6, framerate: FPS };
@@ -57,45 +59,56 @@ export async function renderOffline(r: Renderer, onProgress?: ExportProgress): P
   let encErr: unknown = null;
   const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => { encErr = e; } });
   enc.configure(cfg);
-  const timeline = buildTimeline(D, { freezes: !!s.show.crux, fps: FPS });
-  const total = timeline.reduce((n, seg) => n + segmentFrames(seg), 0), tStart = performance.now();
+  const tStart = performance.now();
   let n = 0;
-  const emit = async () => {
-    if (encErr) throw encErr;
-    const fr = new VideoFrame(cv, { timestamp: Math.round(n * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
-    enc.encode(fr, { keyFrame: n % 60 === 0 }); fr.close(); n++;
-    while (enc.encodeQueueSize > 6) await new Promise((res) => setTimeout(res, 4));
-    if (n % 15 === 0) { const el = (performance.now() - tStart) / 1000; onProgress?.(n, total, el / n * (total - n)); }
-  };
-  const seekFrame = (i: number) => seekTo(video, clampTime(video, D.t0 + (i + 0.25) / D.fps));
   try {
-    for (const seg of timeline) {
-      if (seg.kind === 'clip') {
-        for (let k = seg.k0; k < seg.k1; k++) {
-          // a quarter into the frame, like the analysis pass (a frame boundary can show the previous frame)
-          const t = D.t0 + (k + 0.25) / FPS; await seekTo(video, clampTime(video, t)); s.endCardAlpha = 0; drawFrame(r, t); await emit();
-        }
-      } else if (seg.kind === 'crux' || seg.kind === 'send') {
-        const i = seg.kind === 'crux' ? seg.crux.i : seg.send.i, tc = D.t0 + (i + 0.25) / D.fps;
-        await seekFrame(i);
-        if (seg.kind === 'crux') s.cruxFreeze = seg.crux; else s.sendFreeze = seg.send;
-        for (let q = 0; q < seg.frames; q++) { drawFrame(r, tc); await emit(); }
-        s.cruxFreeze = null; s.sendFreeze = null;
-      } else if (seg.kind === 'route') {
-        // route map over the frame where the attempt starts (climber at the bottom, route clear above)
-        s.routeBg = seg.i0; await seekFrame(seg.i0);
-        for (let q = 0; q < seg.frames; q++) { s.routeProg = clamp01(q / (ROUTE_BUILD * FPS)); s.endCardAlpha = null; drawFrame(r, D.t1); await emit(); }
-      } else {
-        for (let q = 0; q < seg.frames; q++) { s.routeProg = null; s.endCardAlpha = clamp01(q / (0.5 * FPS)); drawFrame(r, D.t1); await emit(); }
-      }
+    for await (const _ of frames) {
+      if (encErr) throw encErr;
+      const fr = new VideoFrame(cv, { timestamp: Math.round(n * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+      enc.encode(fr, { keyFrame: n % 60 === 0 }); fr.close(); n++;
+      while (enc.encodeQueueSize > 6) await new Promise((res) => setTimeout(res, 4));
+      if (n % 15 === 0) { const el = (performance.now() - tStart) / 1000; onProgress?.(n, total, el / n * (total - n)); }
     }
     await enc.flush();
   } finally {
-    s.endCardAlpha = null; s.routeProg = null; s.routeBg = null; s.cruxFreeze = null; s.sendFreeze = null;
     try { enc.close(); } catch { /* already closed */ }
   }
   muxer.finalize();
   return new Blob([muxer.target.buffer], { type: 'video/mp4' });
+}
+
+export async function renderOffline(r: Renderer, onProgress?: ExportProgress): Promise<Blob> {
+  const { cv, video, s } = r, D = s.D!, FPS = OUT_FPS;
+  const timeline = buildTimeline(D, { freezes: !!s.show.crux, fps: FPS });
+  const total = timeline.reduce((n, seg) => n + segmentFrames(seg), 0);
+  const seekFrame = (i: number) => seekTo(video, clampTime(video, D.t0 + (i + 0.25) / D.fps));
+  async function* frames() {
+    try {
+      for (const seg of timeline) {
+        if (seg.kind === 'clip') {
+          for (let k = seg.k0; k < seg.k1; k++) {
+            // a quarter into the frame, like the analysis pass (a frame boundary can show the previous frame)
+            const t = D.t0 + (k + 0.25) / FPS; await seekTo(video, clampTime(video, t)); s.endCardAlpha = 0; drawFrame(r, t); yield;
+          }
+        } else if (seg.kind === 'crux' || seg.kind === 'send') {
+          const i = seg.kind === 'crux' ? seg.crux.i : seg.send.i, tc = D.t0 + (i + 0.25) / D.fps;
+          await seekFrame(i);
+          if (seg.kind === 'crux') s.cruxFreeze = seg.crux; else s.sendFreeze = seg.send;
+          for (let q = 0; q < seg.frames; q++) { drawFrame(r, tc); yield; }
+          s.cruxFreeze = null; s.sendFreeze = null;
+        } else if (seg.kind === 'route') {
+          // route map over the frame where the attempt starts (climber at the bottom, route clear above)
+          s.routeBg = seg.i0; await seekFrame(seg.i0);
+          for (let q = 0; q < seg.frames; q++) { s.routeProg = clamp01(q / (ROUTE_BUILD * FPS)); s.endCardAlpha = null; drawFrame(r, D.t1); yield; }
+        } else {
+          for (let q = 0; q < seg.frames; q++) { s.routeProg = null; s.endCardAlpha = clamp01(q / (0.5 * FPS)); drawFrame(r, D.t1); yield; }
+        }
+      }
+    } finally {
+      s.endCardAlpha = null; s.routeProg = null; s.routeBg = null; s.cruxFreeze = null; s.sendFreeze = null;
+    }
+  }
+  return encodeCanvas(cv, total, frames(), onProgress);
 }
 
 export interface RealtimeState extends ViewState { exporting: boolean; onClipEnd: (() => void) | null; }

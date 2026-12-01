@@ -171,3 +171,20 @@ describe('cue/tip ratings', () => {
     expect(ratingStats([]).agree).toBeNull();
   });
 });
+
+describe('side-by-side sync', () => {
+  it('aligns two attempts from different clips by height or by time', async () => {
+    const { alignAttempts, pairAt, pairCount, highFrame } = await import('../../src/core/compare');
+    const ha = new Float32Array([0, 0.5, 1, 1.5, 2, 2.5]);                       // clip A, 30 fps
+    const hb = new Float32Array([9, 9, 0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.4]);    // clip B, 60 fps, gets to 1.5 m
+    const a = { comH: ha, i0: 0, i1: 6, fps: 30 }, b = { comH: hb, i0: 2, i1: 10, fps: 60 };
+    expect(Array.from(alignAttempts(a, b, 'height'))).toEqual([2, 4, 6, 8, -1, -1]);
+    expect(Array.from(alignAttempts(a, b, 'time'))).toEqual([2, 4, 6, 8, 9, 9]);
+    expect(highFrame(hb, b)).toBe(8);
+    const map = alignAttempts(a, b, 'height');
+    expect(pairCount(a, 30)).toBe(6);
+    expect(pairAt(map, a, b, 1, 30)).toEqual({ fa: 1, ib: 4, bShort: false });
+    expect(pairAt(map, a, b, 5, 30)).toEqual({ fa: 5, ib: 8, bShort: true });   // B never got that high: hold its high point
+    expect(pairAt(map, a, b, 3, 60).fa).toBe(1.5);                                // 60 fps output steps half frames
+  });
+});
