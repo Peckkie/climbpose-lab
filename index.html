@@ -80,10 +80,15 @@ details p,details li{font-size:12px;color:var(--mute);line-height:1.55}
 .sheet-tabs{display:none}
 .guide-btn{margin-left:8px}
 dialog#guide{max-width:560px;width:calc(100% - 32px);max-height:calc(100vh - 48px);overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
-dialog#guide::backdrop,dialog#about::backdrop,dialog#progress::backdrop{background:#000a}
+dialog#guide::backdrop,dialog#about::backdrop,dialog#progress::backdrop,dialog#compare::backdrop{background:#000a}
 dialog#about{max-width:560px;width:calc(100% - 32px);max-height:calc(100vh - 48px);overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
 .about-body{font-size:13px;line-height:1.6;color:var(--mute)}.about-body h4{color:var(--text);font-size:14px;margin:14px 0 4px}.about-body b{color:var(--text)}.about-body a{color:var(--accent)}.about-body li{margin:4px 0}
 .about-btn{margin-left:6px}
+dialog#compare{max-width:900px;width:calc(100% - 32px);max-height:calc(100vh - 32px);overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.cmp-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;margin-top:12px;align-items:start}
+#cmpCv{width:100%;max-height:calc(100vh - 140px);object-fit:contain;background:#0A0B0D;border-radius:10px;display:block}
+.cmp-ctl select{max-width:200px}.cmp-ctl .player input[type=range]{flex:1}
+@media (max-width:760px){.cmp-grid{grid-template-columns:1fr}#cmpCv{max-height:60vh}}
 #caption{width:100%;margin:8px 0 6px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.5 var(--sans);color:var(--text);resize:vertical}
 #expLen.warn{color:#FFB020}
 .cue{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin:2px 0}
@@ -295,6 +300,24 @@ dialog#progress{max-width:600px;width:calc(100% - 32px);max-height:calc(100vh - 
   <div class="g-head"><b data-i18n="prog.title">Progress over time</b><button class="btn small" id="progClose" data-i18n="g.close">Close</button></div>
   <select id="progGroup" aria-label="Route"></select>
   <div id="progBody"></div>
+</dialog>
+<dialog id="compare">
+  <div class="g-head"><b data-i18n="cmp.title">Side by side</b><button class="btn small" id="cmpClose" data-i18n="g.close">Close</button></div>
+  <div class="cmp-grid">
+    <canvas id="cmpCv" width="1080" height="1920"></canvas>
+    <div class="cmp-ctl">
+      <div class="row"><label data-i18n="cmp.left">Left</label><select id="cmpA"></select></div>
+      <div class="row"><label data-i18n="cmp.right">Right</label><select id="cmpB"></select></div>
+      <div class="row"><label></label><select id="cmpBAtt" style="display:none"></select></div>
+      <div id="cmpNeed" class="note" style="display:none"><span data-i18n="cmp.need">Open the video of that session to show it:</span> <b id="cmpNeedName"></b><br><button class="btn small" id="cmpPick" data-i18n="cmp.pick" style="margin-top:6px">Choose video…</button><input id="cmpFile" type="file" accept="video/*" hidden></div>
+      <div class="row"><label data-i18n="cmp.mode">Sync</label><select id="cmpMode"><option value="height" data-i18n="cmp.byHeight">Same height on the route</option><option value="time" data-i18n="cmp.byTime">Same time since the start</option></select></div>
+      <div class="player" style="margin-top:10px"><button class="btn small" id="cmpPlay">▶</button><input type="range" id="cmpSeek" min="0" max="0" value="0" step="1"></div>
+      <button class="btn primary" id="cmpExport" data-i18n="cmp.export" style="margin-top:10px;width:100%">⏺ Export side-by-side video</button>
+      <div class="note" id="cmpNote" style="margin-top:8px"></div>
+      <div id="cmpDl"></div>
+      <p class="note" data-i18n="cmp.hint"></p>
+    </div>
+  </div>
 </dialog>
 <dialog id="about">
   <div class="g-head"><b data-i18n="a.title">About ClimbPose</b><button class="btn small" id="aboutClose" data-i18n="g.close">Close</button></div>

@@ -11,6 +11,7 @@ import { initLangSwitch, onLangChange, t } from '../ui/i18n';
 import { initSheet } from '../ui/sheet';
 import { initGuide } from '../ui/guide';
 import { initProgress } from '../ui/progress';
+import { initCompare } from '../ui/compare-panel';
 import { renderStats } from '../ui/stats';
 import { envLabels } from '../ui/environment-panel';
 import { fillGyms, updatePhotoInfo } from '../ui/route-panel';
@@ -37,6 +38,7 @@ export function start(): void {
   initSheet();
   initGuide();
   initProgress();
+  initCompare();
   setStatus(t('status.start'));
   initRoutePanel();
   initEnvironmentPanel();
