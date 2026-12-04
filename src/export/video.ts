@@ -6,6 +6,7 @@ import type { Analysis, Crux, Send } from '../types';
 import { seekTo, clampTime } from '../media';
 import { clamp01 } from '../util';
 import { drawFrame, routeAttempt, ROUTE_SEC, ROUTE_BUILD, type Renderer, type ViewState } from '../render';
+import { AAC_PRIMING, audioPlan, dropStart, encodeAudio, mixTrack, pickAudioCodec, type PcmTrack } from './audio';
 
 export const OUT_FPS = 30;
 const CRUX_FREEZE_S = 3.5, SEND_FREEZE_S = 2.5, END_S = 3.5;
@@ -44,9 +45,11 @@ export const segmentFrames = (s: Segment): number => s.kind === 'clip' ? s.k1 - 
 
 export interface ExportProgress { (frame: number, total: number, etaS: number): void; }
 
-/** Encode frames drawn on a canvas into an H.264 MP4 (WebCodecs). `frames` draws the next frame on
- *  `cv` before each step it yields. */
-export async function encodeCanvas(cv: HTMLCanvasElement, total: number, frames: AsyncIterable<unknown>, onProgress?: ExportProgress): Promise<Blob> {
+export interface AudioTrack { track: PcmTrack; cfg: AudioEncoderConfig; mux: 'aac' | 'opus'; }
+
+/** Encode frames drawn on a canvas into an H.264 MP4 (WebCodecs), with an optional sound track.
+ *  `frames` draws the next frame on `cv` before each step it yields. */
+export async function encodeCanvas(cv: HTMLCanvasElement, total: number, frames: AsyncIterable<unknown>, onProgress?: ExportProgress, audio?: AudioTrack | null): Promise<Blob> {
   const { Muxer, ArrayBufferTarget } = await import(/* @vite-ignore */ MUXER_URL);
   const W = cv.width, H = cv.height, FPS = OUT_FPS;
   let cfg: VideoEncoderConfig | null = null;
@@ -55,7 +58,11 @@ export async function encodeCanvas(cv: HTMLCanvasElement, total: number, frames:
     try { if ((await VideoEncoder.isConfigSupported(c)).supported) { cfg = c; break; } } catch { /* try next */ }
   }
   if (!cfg) throw new Error('no H.264 encoder available');
-  const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H }, fastStart: 'in-memory' });
+  const muxer = new Muxer({
+    target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H }, fastStart: 'in-memory',
+    ...(audio ? { audio: { codec: audio.mux, numberOfChannels: audio.track.channels.length, sampleRate: audio.track.sampleRate } } : {}),
+  });
+  if (audio) await encodeAudio(audio.track, audio.cfg, (c, m) => muxer.addAudioChunk(c, m));
   let encErr: unknown = null;
   const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => { encErr = e; } });
   enc.configure(cfg);
@@ -77,10 +84,17 @@ export async function encodeCanvas(cv: HTMLCanvasElement, total: number, frames:
   return new Blob([muxer.target.buffer], { type: 'video/mp4' });
 }
 
-export async function renderOffline(r: Renderer, onProgress?: ExportProgress): Promise<Blob> {
+/** Renders the export. `sound` is the clip's decoded sound (or null): it is laid under the clip
+ *  segments, with silence under still frames. Returns which audio codec was used, if any. */
+export async function renderOffline(r: Renderer, onProgress?: ExportProgress, sound?: PcmTrack | null): Promise<{ blob: Blob; audio: 'aac' | 'opus' | null }> {
   const { cv, video, s } = r, D = s.D!, FPS = OUT_FPS;
   const timeline = buildTimeline(D, { freezes: !!s.show.crux, fps: FPS });
   const total = timeline.reduce((n, seg) => n + segmentFrames(seg), 0);
+  let audio: AudioTrack | null = null;
+  if (sound) {
+    const track = mixTrack(sound, audioPlan(timeline, D.t0, FPS), total / FPS), codec = await pickAudioCodec(track);
+    if (codec) audio = { track: codec.mux === 'aac' ? dropStart(track, AAC_PRIMING) : track, ...codec };
+  }
   const seekFrame = (i: number) => seekTo(video, clampTime(video, D.t0 + (i + 0.25) / D.fps));
   async function* frames() {
     try {
@@ -108,7 +122,7 @@ export async function renderOffline(r: Renderer, onProgress?: ExportProgress): P
       s.endCardAlpha = null; s.routeProg = null; s.routeBg = null; s.cruxFreeze = null; s.sendFreeze = null;
     }
   }
-  return encodeCanvas(cv, total, frames(), onProgress);
+  return { blob: await encodeCanvas(cv, total, frames(), onProgress, audio), audio: audio?.mux ?? null };
 }
 
 export interface RealtimeState extends ViewState { exporting: boolean; onClipEnd: (() => void) | null; }

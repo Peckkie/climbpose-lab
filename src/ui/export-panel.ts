@@ -1,6 +1,7 @@
 // M17 ui — EXPORT card: video with overlays, per-frame CSV, summary JSON, pose fixture (dev).
 import { download, framesCsv, poseFixture, summaryJson } from '../export/files';
 import { recordRealtime, renderOffline } from '../export/video';
+import { decodeClipAudio, type PcmTrack } from '../export/audio';
 import { renderCruxSequence } from '../export/sequence';
 import { routeLabel } from '../route';
 import { fmt } from '../util';
@@ -18,28 +19,39 @@ import { store } from '../history/storage';
 
 const save = (blob: Blob, name: string) => download(blob, name, $<HTMLElement>('#dlArea'));
 
+// the clip's decoded sound, kept for the loaded video (decoding a long clip takes a moment)
+let sound: { src: string; track: PcmTrack | null } | null = null;
+async function clipSound(): Promise<PcmTrack | null> {
+  const src = video.currentSrc;
+  if (!src) return null;
+  if (sound?.src !== src) { setStatus(t('snd.reading'), 'busy'); sound = { src, track: await decodeClipAudio(src) }; }
+  return sound.track;
+}
+
 async function exportVideo(): Promise<void> {
   if (!S.D || S.busy || S.exporting) return;
   if (!(await ensureBlur())) return;
   S.busy = true; lockUI(true); video.pause();
   const bar = $<HTMLElement>('#bar');
-  let blob: Blob | null = null, how = '';
+  let blob: Blob | null = null, how = '', note = '';
   try {
     if (window.VideoEncoder && window.VideoFrame) {
+      const want = checked('#withSound'), track = want ? await clipSound() : null;
       bar.style.display = 'block';
       try {
-        blob = await renderOffline(R, (n, total, eta) => {
+        const out = await renderOffline(R, (n, total, eta) => {
           $<HTMLElement>('#bar i').style.width = (100 * n / total).toFixed(1) + '%';
           setStatus(t('st.rendering', { n, total, eta: Math.ceil(eta) }), 'busy');
-        });
-        how = 'rendered';
+        }, track);
+        blob = out.blob; how = 'rendered';
+        if (want && !out.audio) note = ' · ' + t(track ? 'snd.noEnc' : 'snd.none');
       } catch (e) { console.warn('offline render failed, falling back', e); }
       bar.style.display = 'none';
     }
-    if (!blob) { S.busy = false; blob = await recordRealtime(R, () => setStatus(t('st.recording'), 'busy')); how = 'recorded'; }
+    if (!blob) { S.busy = false; blob = await recordRealtime(R, () => setStatus(t('st.recording'), 'busy')); how = 'recorded'; note = checked('#withSound') ? ' · ' + t('snd.noEnc') : ''; }
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm', g = routeInfo().grade;
     save(blob, `${S.srcName}${g ? '_' + g.replace(/[^\w+]/g, '') : ''}_climbpose_${S.style}_${S.frame}.${ext}`);
-    setStatus(t('st.exported', { how: how === 'rendered' ? t('st.howRendered') : t('st.howRecorded'), mb: (blob.size / 1048576).toFixed(0) }), 'ok');
+    setStatus(t('st.exported', { how: how === 'rendered' ? t('st.howRendered') : t('st.howRecorded'), mb: (blob.size / 1048576).toFixed(0) }) + note, 'ok');
   } catch (e) { console.error(e); setStatus(t('st.exportFail', { msg: (e as Error).message }), 'err'); }
   S.busy = false; S.exporting = false; lockUI(false); await seekTo(video, S.D.t0);
 }
@@ -103,6 +115,9 @@ export function initExportPanel(): void {
   // changing the frame or zoom by hand means the preset no longer applies
   for (const id of ['#frame', '#zoom']) $(id).addEventListener('change', (e) => { if (e.isTrusted && presetId()) { presetSel().value = ''; store.set('climbpose.preset', ''); refreshExport(); } });
   $<HTMLButtonElement>('#rec').onclick = exportVideo;
+  const snd = $<HTMLInputElement>('#withSound');
+  snd.checked = store.get('climbpose.sound', true);
+  snd.onchange = () => store.set('climbpose.sound', snd.checked);
   $<HTMLButtonElement>('#csv').onclick = () => {
     if (!S.D) return;
     save(new Blob([framesCsv(S.D)], { type: 'text/csv' }), `${S.srcName}_climbpose_frames.csv`);
