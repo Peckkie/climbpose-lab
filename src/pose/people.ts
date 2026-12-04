@@ -4,7 +4,7 @@
 // detecting, so the climber is not found again.
 import type { Analysis } from '../types';
 import { seekTo, frameTime, clampTime } from '../media';
-import { headBox, othersAt, climberHead, steady, type Box, type PeopleTrack } from '../core/privacy';
+import { headBox, othersAt, climberHead, offBody, steady, type Box, type PeopleTrack } from '../core/privacy';
 import type { FromPeople, ToPeople } from './people-worker';
 import PeopleWorker from './people-worker?worker&inline';
 
@@ -41,7 +41,7 @@ export async function scanPeople(video: HTMLVideoElement, D: Analysis, onProgres
   if (typeof Worker === 'undefined') throw new Error('this browser has no Web Workers');
   await start();
   const step = Math.max(1, Math.round(D.fps / perSecond)), n = Math.ceil(D.N / step), boxes: Box[][] = [];
-  const vw = video.videoWidth, vh = video.videoHeight, near = Math.max(40, 0.6 * D.torsoPx);
+  const vw = video.videoWidth, vh = video.videoHeight, near = Math.max(40, 0.9 * D.torsoPx);
   for (let k = 0; k < n; k++) {
     const i = Math.min(D.N - 1, k * step);
     await seekTo(video, clampTime(video, frameTime(D.t0, i, D.fps)));
@@ -53,5 +53,6 @@ export async function scanPeople(video: HTMLVideoElement, D: Analysis, onProgres
     onProgress?.(k + 1, n);
   }
   await seekTo(video, clampTime(video, D.t0));
-  return steady({ i0: 0, step, boxes });
+  // r: a bit wider than the grey stroke painted over the climber (0.35 × torso wide)
+  return steady(offBody({ i0: 0, step, boxes, body: { X: D.X, Y: D.Y, r: 0.3 * D.torsoPx, rEnd: 0.75 * D.torsoPx, win: Math.round(1.5 * D.fps) } }));
 }
