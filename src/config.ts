@@ -37,7 +37,11 @@ export const CONFIG = {
     footMinAboveFloorM: 0.1, mergeDistM: 0.1, mergeGapS: 0.6, editMatchM: 0.07,
     groupDistM: 0.12,         // placements within this of a hold's centre are the same physical hold (re-grips, matches)
   },
-  send: { topLevelM: 0.2, handsApartM: 0.35, matchS: 1.0, topHoldSearchM: 0.4, lastHoldLeadS: 0.5 },
+  send: { topLevelM: 0.2, handsApartM: 0.35, matchS: 1.0, topHoldSearchM: 0.4, lastHoldLeadS: 0.5,
+    // came off reaching for another hold: after the last match, a hand at most reachBelowM under the
+    // top level and reachAwayM to the side of the matched hold for reachMinS, while the CoM has not
+    // dropped dropM yet, and the attempt ends within reachEndS of that reach
+    reachAwayM: 0.35, reachBelowM: 0.25, reachMinS: 0.6, reachEndS: 0.7, dropM: 0.15 },
   crux: {
     windowS: 2.5, afterS: 0.3, droppingMs: 0.8,
     kneeBentDeg: 155, hipsLowPct: 0.38, elbowBentDeg: 150, reachLowPct: 0.88, dynamicMs: 0.25,

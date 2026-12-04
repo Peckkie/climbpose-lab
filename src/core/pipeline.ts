@@ -50,7 +50,7 @@ export function runPipeline({ raw, settings, env, edits = NO_EDITS, cache = {} }
   const hc = holdCounts(holds);
   Object.assign(M, hc); M.footHand = hc.handMoves ? hc.footMoves / hc.handMoves : NaN;
   // M08 results
-  const sends = resolveResults(attempts, holds, endPos, fl.floorY, k.mpp, N, fps, env, edits);
+  const sends = resolveResults(attempts, holds, endPos, fl.floorY, k.mpp, N, fps, env, edits, CONFIG.send, k.comY);
   M.sends = sends.length;
   // M10 crux
   const cruxes = findCruxes(k, attempts, holds, fps);
