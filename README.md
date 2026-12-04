@@ -41,8 +41,8 @@ Drop in a video, enter the climber's height, press **Analyze climb**. After that
 - **History.** Save a session with the route (gym, grade, tag colour, name). Later sessions on the
   same route show the change in Flow, % on hands and crux gap. *Progress* plots it over time.
   Sessions can be exported as a small `.climbpose.json` file and imported on another device.
-- **Exports.** MP4 with the overlay (original frame, or 9:16 with a follow cam), per-frame CSV and
-  a summary JSON.
+- **Exports.** MP4 with the overlay (original frame, or 9:16 with a follow cam) and the clip's own
+  sound, per-frame CSV and a summary JSON. Other people's faces can be pixelated.
 
 The UI is in English and Thai, and works on a phone.
 
