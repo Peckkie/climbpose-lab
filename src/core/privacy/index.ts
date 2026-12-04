@@ -24,6 +24,39 @@ export function climberHead(D: Pick<Analysis, 'X' | 'Y' | 'N'>, i: number): [num
 
 type Head = { box: Box; cx: number; cy: number };
 
+/** Bones of the climber's skeleton (MediaPipe indices), hands and feet included. */
+export const BONES: [number, number][] = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28],
+  [27, 29], [28, 30], [29, 31], [30, 32], [27, 31], [28, 32], [15, 17], [16, 18], [15, 19], [16, 20], [15, 21], [16, 22], [0, 11], [0, 12]];
+
+/** Hand and foot points (wrists…thumbs, ankles…toes). */
+export const LIMB_ENDS = [15, 16, 17, 18, 19, 20, 21, 22, 27, 28, 29, 30, 31, 32];
+
+/** The climber's skeleton (per-landmark x/y tracks); r: how far from a bone counts as "on the
+ *  climber"; rEnd: the same around hands, feet and the head, where false "heads" turn up (a dark
+ *  round hold under a shoe reads as a head with the leg as its body). */
+export interface Body { X: ArrayLike<number>[]; Y: ArrayLike<number>[]; r: number; rEnd: number; win?: number; }
+
+/** True when (x, y) is on the climber at frame i (see Body). */
+export function onBody(x: number, y: number, b: Body, i: number): boolean {
+  const P = (k: number): [number, number] => [b.X[k][i], b.Y[k][i]], ok = (p: [number, number]) => isFinite(p[0]) && isFinite(p[1]);
+  for (const k of [0, ...LIMB_ENDS]) { const p = P(k); if (ok(p) && Math.hypot(x - p[0], y - p[1]) <= b.rEnd) return true; }
+  // the climber's head over the frames around i: the skeleton can be off the climber for a moment
+  // (standing at the start, a fast move), and the climber's face must never be blurred
+  const n = b.X[0].length, w = b.win ?? 0;
+  for (let j = Math.max(0, i - w); j <= Math.min(n - 1, i + w); j += 3) {
+    const hx = b.X[0][j], hy = b.Y[0][j];
+    if (isFinite(hx) && isFinite(hy) && Math.hypot(x - hx, y - hy) <= b.rEnd) return true;
+  }
+  for (const [u, v] of BONES) {
+    const a = P(u), c = P(v); if (!ok(a) || !ok(c)) continue;
+    const dx = c[0] - a[0], dy = c[1] - a[1], L2 = dx * dx + dy * dy;
+    const s = L2 > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)) : 0;
+    if (Math.hypot(x - a[0] - s * dx, y - a[1] - s * dy) <= b.r) return true;
+  }
+  return false;
+}
+const boxOnBody = (q: Box, b: Body, i: number) => onBody((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, b, i);
+
 /** One head per person: detections whose centres fall inside another's box are merged (union box). */
 export function mergeHeads(heads: Head[]): Head[] {
   const out: Head[] = [];
@@ -46,14 +79,19 @@ export function othersAt(heads: Head[], climber: [number, number] | null, near: 
 }
 
 /** Boxes found on frames i0, i0+step, …; frame i shows the boxes of the samples on both sides of it
- *  (covers people moving between samples). */
-export interface PeopleTrack { i0: number; step: number; boxes: Box[][]; }
+ *  (covers people moving between samples), minus any that sit on the climber at frame i. */
+export interface PeopleTrack { i0: number; step: number; boxes: Box[][]; body?: Body; }
 
 export function boxesAt(t: PeopleTrack, i: number): Box[] {
   const k = Math.floor((i - t.i0) / t.step);
-  if (k < 0) return t.boxes[0] ?? [];
-  if (k >= t.boxes.length - 1) return t.boxes[t.boxes.length - 1] ?? [];
-  return t.boxes[k].concat(t.boxes[k + 1]);
+  const out = k < 0 ? t.boxes[0] ?? [] : k >= t.boxes.length - 1 ? t.boxes[t.boxes.length - 1] ?? [] : t.boxes[k].concat(t.boxes[k + 1]);
+  return t.body ? out.filter((q) => !boxOnBody(q, t.body!, i)) : out;
+}
+
+/** Drop the boxes that sit on the climber at their own sample frame. */
+export function offBody(t: PeopleTrack): PeopleTrack {
+  const b = t.body; if (!b) return t;
+  return { ...t, boxes: t.boxes.map((bs, k) => bs.filter((q) => !boxOnBody(q, b, Math.min(b.X[0].length - 1, t.i0 + k * t.step)))) };
 }
 
 /** Drop one-off detections: a box stays only if a neighbouring sample has a box near it (real

@@ -4,6 +4,7 @@
 /// <reference lib="webworker" />
 import './worker-shim';
 import { MODEL_URL, MP_URL, WASM_URL } from './config';
+import { BONES } from '../core/privacy';
 
 declare const self: DedicatedWorkerGlobalScope;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -14,7 +15,6 @@ export const MAX_PEOPLE = 5;
  *  other people are found; thick: stroke width in px. */
 export type ToPeople = { type: 'init' } | { type: 'frame'; i: number; bitmap: ImageBitmap; climber: Float32Array | null; thick: number } | { type: 'close' };
 
-const BONES: [number, number][] = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32], [15, 19], [16, 20], [0, 11], [0, 12]];
 
 /** The frame with the climber's body painted grey. */
 function masked(bmp: ImageBitmap, P: Float32Array, thick: number): OffscreenCanvas {

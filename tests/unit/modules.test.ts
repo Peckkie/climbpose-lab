@@ -218,6 +218,32 @@ describe('blur other people: duplicates', () => {
   });
 });
 
+describe('blur other people: not on the climber', () => {
+  it('drops boxes on the climber\'s skeleton at that frame, keeps people beside it', async () => {
+    const { onBody, boxesAt, offBody } = await import('../../src/core/privacy');
+    const X = Array.from({ length: 33 }, () => new Float32Array([NaN, NaN])), Y = Array.from({ length: 33 }, () => new Float32Array([NaN, NaN]));
+    // frame 0: left leg knee (25) at (300, 600), ankle (27) at (300, 800), toe (31) at (320, 830)
+    // frame 1: the leg has moved 200 px to the right
+    for (const [k, x, y] of [[25, 300, 600], [27, 300, 800], [31, 320, 830]] as const) { X[k][0] = x; Y[k][0] = y; X[k][1] = x + 200; Y[k][1] = y; }
+    const body = { X, Y, r: 40, rEnd: 60 };
+    expect(onBody(330, 850, body, 0)).toBe(true);    // shoe on a hold, past the toe
+    expect(onBody(325, 885, body, 0)).toBe(true);    // dark hold under the toe (within rEnd)
+    expect(onBody(300, 700, body, 0)).toBe(true);    // along the shin
+    expect(onBody(380, 700, body, 0)).toBe(false);   // someone standing beside the leg
+    expect(onBody(330, 850, body, 1)).toBe(false);   // the leg has moved away
+    const B = (x: number, y: number): [number, number, number, number] => [x - 20, y - 20, x + 20, y + 20];
+    const t = { i0: 0, step: 1, boxes: [[B(330, 850), B(100, 100)], [B(330, 850)]], body };
+    expect(boxesAt(t, 0)).toEqual([B(100, 100)]);   // on the foot at frame 0: not shown
+    expect(offBody(t).boxes).toEqual([[B(100, 100)], [B(330, 850)]]);
+    expect(boxesAt({ ...t, body: undefined }, 0)).toHaveLength(3);
+    // the head a moment later counts when the skeleton is lost at this frame
+    const X2 = Array.from({ length: 33 }, () => new Float32Array(10).fill(NaN)), Y2 = Array.from({ length: 33 }, () => new Float32Array(10).fill(NaN));
+    X2[0][6] = 500; Y2[0][6] = 300;
+    expect(onBody(510, 310, { X: X2, Y: Y2, r: 40, rEnd: 60, win: 6 }, 0)).toBe(true);
+    expect(onBody(510, 310, { X: X2, Y: Y2, r: 40, rEnd: 60, win: 3 }, 0)).toBe(false);
+  });
+});
+
 describe('blur other people: steady boxes', () => {
   it('keeps people seen in a neighbouring sample, drops one-off hits', async () => {
     const { steady } = await import('../../src/core/privacy');
